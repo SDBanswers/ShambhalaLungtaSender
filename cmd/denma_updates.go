@@ -1,6 +1,6 @@
 package main
 
-// denma: the hub says when the fork's ddl branch has commits this build lacks, and a superadmin can ask for them (listmonk-infra/listmonk-update.sh looks them up and does the update).
+// denma: the hub says when the fork's main branch has commits this build lacks, and a superadmin can ask for them (listmonk-infra/listmonk-update.sh looks them up and does the update).
 
 import (
 	"encoding/json"
