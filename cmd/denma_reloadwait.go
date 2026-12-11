@@ -1,6 +1,6 @@
 package main
 
-// denma: a campaign that only waits (sending hours, daily limit) doesn't hold up its center's reload.
+// denma: a campaign that only waits (sending hours, daily or monthly limit) doesn't hold up its center's reload.
 
 import "github.com/knadh/listmonk/internal/denmadaily"
 
@@ -25,6 +25,9 @@ func (a *App) denmaSending() bool {
 	limits := []denmadaily.Status{denmaDaily.Status()}
 	if c := denmaCenterCounter(a.ko); c != nil {
 		limits = append(limits, c.Status())
+	}
+	if a.denmaMonthStatus().Left == 0 { // cmd/denma_billing.go
+		return false
 	}
 	return !denmaCampaignsWaiting(a.denmaSendingOpen(), limits...)
 }

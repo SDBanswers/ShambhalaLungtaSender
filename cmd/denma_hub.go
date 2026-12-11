@@ -35,7 +35,8 @@ func initDenmaHubHandlers(g *echo.Group, a *App) {
 	g.GET(path.Join(uriAdmin, "/hub"), a.DenmaToHub)             // cmd/denma_place.go
 	g.GET(path.Join(uriAdmin, "/activity"), a.ViewDenmaActivity) // and a center's
 	g.GET(path.Join(uriAdmin, "/analytics"), a.ViewDenmaHubAnalytics)
-	initDenmaDomainHandlers(g, a) // cmd/denma_domains.go
+	initDenmaDomainHandlers(g, a)  // cmd/denma_domains.go
+	initDenmaBillingHandlers(g, a) // cmd/denma_billing.go
 }
 
 // initDenmaAPIHandlers registers the hub's API (on the /api group).
@@ -71,6 +72,7 @@ func initDenmaAPIHandlers(g *echo.Group, a *App) {
 	g.GET("/api/denma/audit", a.DenmaGetAudit)
 	initDenmaMaintenanceHandlers(g, a) // cmd/denma_maintenance.go
 	initDenmaIdleHandlers(g, a)        // cmd/denma_idle.go
+	initDenmaBillingAPIHandlers(g, a)  // cmd/denma_billing.go
 }
 
 // hub returns the centers if this App is the hub and the user is a superadmin, or an HTTP error.
@@ -574,6 +576,8 @@ func denmaTplFuncs(funcs template.FuncMap, u *UrlConfig) {
 		}
 		return path.Join(uriAdmin, "/hub") // back from a center (cmd/denma_place.go)
 	}
+	// DenmaMoney writes cents with the currency, such as "15.00 CAD" (cmd/denma_billing.go).
+	funcs["DenmaMoney"] = denmaMoney
 	// DenmaDailySending is the last 24 hours' e-mails against the daily limit (cmd/denma_daily.go).
 	funcs["DenmaDailySending"] = func() denmadaily.Status {
 		return denmaDaily.Status()

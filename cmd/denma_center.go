@@ -75,6 +75,7 @@ func initDenmaCenterHandlers(g *echo.Group, a *App) {
 
 func initDenmaCenterAPIHandlers(g *echo.Group, a *App) {
 	g.PUT("/api/denma/center", a.auth.Perm(a.DenmaUpdateCenter, denmaCenterPerm))
+	g.PUT("/api/denma/center/plan", a.auth.Perm(a.DenmaChooseCenterPlan, denmaCenterPerm)) // cmd/denma_billing.go
 }
 
 // denmaCenterForm is the Config page's form.
@@ -125,7 +126,8 @@ type denmaCenterView struct {
 	Domains   []denmaCenterDomain
 	DomainsOn bool
 
-	Sending denmaCapStatus // against its daily cap (cmd/denma_daily.go)
+	Sending denmaCapStatus  // against its daily cap (cmd/denma_daily.go)
+	Plan    denmaCenterPlan // its plan and this month's count (cmd/denma_billing.go)
 
 	// Its templates that lack some of the footer (cmd/denma_footer.go).
 	FooterTemplates []denmaFooterTemplate
@@ -230,6 +232,9 @@ func (a *App) ViewDenmaCenter(c echo.Context) error {
 	}
 	view.DomainsOn = denmaDomainsOn()
 	view.Sending = a.denmaCapStatus()
+	if view.Plan, err = a.denmaCenterPlan(); err != nil {
+		return denmaInternal(err)
+	}
 	view.FooterTemplates = a.denmaFooterTemplates()
 	return c.Render(http.StatusOK, "admin-denma-center", view)
 }

@@ -38,7 +38,7 @@ If any template lacks the footer, the page names it: campaigns using it can't be
 
 - **Sender**: the From of your automatic e-mails, and of campaigns that don't set their own, such as `Your Center <news@example.org>`. It must be at one of your center's domains, listed below it: one of the addresses given for that domain, or any address where it says **Any address**.
 - **Reply-to**: where replies go. Left empty, they go to the sender. A campaign can set its own.
-- **Admin e-mails**: up to 20 addresses, one per line. They're told when a campaign finishes or stops, when an import finishes or fails, when a key or webhook reaches a limit, and when your admins reach the day's limit of [opt-in e-mails](/docs/opt-in-emails).
+- **Admin e-mails**: up to 20 addresses, one per line. They're told when a campaign finishes or stops, when an import finishes or fails, when a key or webhook reaches a limit, when your admins reach the day's limit of [opt-in e-mails](/docs/opt-in-emails), and when the center has sent 80% and then all of its [month's e-mails](/docs/your-plan).
 - **Daily sending cap**: the most campaign, automation and API e-mails your center sends in any 24 hours; 0 is none. At the cap, campaigns and automations wait. Confirmations and password resets always go. The page shows how many went in the last 24 hours.
 
 Each sending domain shows whether Amazon SES has verified it. Until one is, campaigns can't be sent from it, and your automatic e-mails come from the hub's address under your center's name.
@@ -52,6 +52,10 @@ Your center's sending domains and the addresses it can send from, and its daily 
 Turn on **Send campaigns and automation e-mails only at set hours**, then choose the hours, at least one day, and your time zone. The hours end the same day they start. Outside them, campaigns and automations wait. Confirmations, password resets, tests and transactional e-mails always go.
 
 See [testing and sending](/docs/testing-and-sending) for how a campaign waits.
+
+## Plan
+
+The **Plan** card shows your center's plan, its monthly limit and how many e-mails have gone this month, and you can choose another plan there. See [your plan and monthly limit](/docs/your-plan).
 
 ## Design
 

@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/knadh/listmonk/internal/auth"
+	"github.com/knadh/listmonk/internal/denmamonthly"
 	"github.com/labstack/echo/v4"
 	"github.com/lib/pq"
 	null "gopkg.in/volatiletech/null.v6"
@@ -89,12 +90,13 @@ func (a *App) DenmaStartCheck(c echo.Context) error {
 	}
 
 	return c.JSON(http.StatusOK, okResp{struct {
-		Recipients int             `json:"recipients"`
-		ReplyTo    string          `json:"reply_to"` // the center's default
-		Sending    denmaCapStatus  `json:"sending"`
-		Hours      denmaHoursNote  `json:"hours"` // the sending hours, and when it goes if outside them
-		Drip       *denmaDripCheck `json:"drip"`  // what the slice adds, in recipients
-	}{count, a.denmaReplyTo(), a.denmaCapStatus(), a.denmaHoursAt(at), drip}})
+		Recipients int                 `json:"recipients"`
+		ReplyTo    string              `json:"reply_to"` // the center's default
+		Sending    denmaCapStatus      `json:"sending"`
+		Hours      denmaHoursNote      `json:"hours"` // the sending hours, and when it goes if outside them
+		Drip       *denmaDripCheck     `json:"drip"`  // what the slice adds, in recipients
+		Month      denmamonthly.Status `json:"month"` // against the monthly limit (cmd/denma_billing.go)
+	}{count, a.denmaReplyTo(), a.denmaCapStatus(), a.denmaHoursAt(at), drip, a.denmaMonthStatusAt(at)}})
 }
 
 // denmaRecipients counts campaign id's recipients with the lists and tags given.

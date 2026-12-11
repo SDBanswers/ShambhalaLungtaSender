@@ -87,6 +87,9 @@ func (d *denmaCenters) countStuck(was map[string]denmaCampaignMoved) (int, map[s
 		if cc := denmaCenterCounter(a.ko); cc != nil {
 			centerAtLimit = !cc.Status().FreesAt.IsZero()
 		}
+		if a.denmaMonthStatus().Left == 0 { // its monthly limit (cmd/denma_billing.go)
+			centerAtLimit = true
+		}
 		for _, r := range running {
 			key := fmt.Sprintf("%s/%d", slug, r.ID)
 			m, ok := was[key]

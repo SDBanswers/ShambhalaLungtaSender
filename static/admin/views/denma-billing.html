@@ -1,0 +1,225 @@
+{{ define "admin-denma-billing" -}}
+{{ template "admin-header" . }}
+{{- $d := .Data -}}
+
+{{/* denma: the hub's Billing page: plans, each center's plan and monthly limit, and the monthly report (cmd/denma_billing.go). */}}
+<script nonce="{{ .CSPNonce }}">
+	window._denmaBilling = {{ ToJSON $d.State }};
+</script>
+<section class="denma-hub denma-dash denma-billing" x-data="denmaBilling" x-cloak data-testid="billing">
+	<header class="page-header hstack justify-between">
+		<h1 class="page-title">Billing</h1>
+	</header>
+
+	<div class="page-content content vstack gap-6">
+		<p class="text-light">A center's plan is its monthly limit: the campaign and automation e-mails it can send in a calendar month. Receipts, password resets, confirmations and tests don't count, and always go. At the limit, its campaigns and automations wait for the next month. Payments aren't taken here: the monthly report is for invoicing.</p>
+
+		<fieldset class="card vstack gap-3" data-testid="billing-plans">
+			<legend>Plans</legend>
+			<template x-if="state.plans.length">
+				<div class="table-wrapper">
+					<table>
+						<thead><tr><th>Plan</th><th class="align-right">E-mails a month</th><th class="align-right">A month</th><th class="align-right">Centers</th><th class="actions"><span class="denma-sr-only">{{ .L.T "denma.actions" }}</span></th></tr></thead>
+						<tbody>
+							<template x-for="p in state.plans" :key="p.id">
+								<tr data-testid="plan-row" :data-plan="p.name">
+									<td data-label="Plan"><span x-text="p.name"></span><div class="text-light text-8" x-show="p.id === state.config.default_plan_id" data-testid="plan-default">The default plan</div><div class="text-light text-8" x-show="!p.offered">Not offered to centers</div></td>
+									<td class="align-right" data-label="E-mails a month" x-text="p.monthly_limit.toLocaleString()"></td>
+									<td class="align-right" data-label="A month" x-text="money(p.price_cents)"></td>
+									<td class="align-right" data-label="Centers"><span x-text="p.centers"></span><div class="text-light text-8" x-show="p.next" x-text="`${p.next} next month`"></div></td>
+									<td class="actions align-right">
+										<div class="hstack gap-1 justify-end">
+											<button type="button" class="outline small" @click="editPlan(p)" :aria-label="`Edit ${p.name}`" data-testid="btn-plan-edit">{{ Icon "edit-2" }}</button>
+											<button type="button" class="outline small" data-variant="danger" @click="deletePlan(p)" :disabled="p.centers || p.next || p.id === state.config.default_plan_id" :aria-label="`Delete ${p.name}`" data-testid="btn-plan-delete">{{ Icon "trash-2" }}</button>
+										</div>
+									</td>
+								</tr>
+							</template>
+						</tbody>
+					</table>
+				</div>
+			</template>
+			<template x-if="!state.plans.length">
+				<p class="text-light" data-testid="no-plans">No plans yet. Without a plan, a center has no monthly limit.</p>
+			</template>
+			<form class="vstack gap-2" @submit.prevent="savePlan" data-testid="plan-form">
+				<p><strong x-text="plan.id ? `Edit ${planName}` : 'Add a plan'"></strong></p>
+				<label data-field>
+					<span class="label">Name</span>
+					<input type="text" x-model="plan.name" maxlength="100" required placeholder="Up to 10,000" data-testid="plan-name" />
+				</label>
+				<label data-field>
+					<span class="label">E-mails a month</span>
+					<input type="number" x-model.number="plan.monthly_limit" min="0" max="100000000" step="1" required data-testid="plan-limit" />
+					<small data-hint>The center's monthly limit; 0 sends none. A change applies at once to the centers on it.</small>
+				</label>
+				<label data-field>
+					<span class="label">Price a month (<span x-text="state.config.currency"></span>)</span>
+					<input type="number" x-model.number="plan.price" min="0" step="0.01" required data-testid="plan-price" />
+				</label>
+				<label class="hstack gap-2">
+					<input type="checkbox" x-model="plan.offered" data-testid="plan-offered" />
+					<span>Offered to centers (listed on their Config page)</span>
+				</label>
+				<div class="hstack gap-2">
+					<button type="submit" class="outline small" :aria-busy="isLoading('plan')" data-testid="btn-plan-save">{{ Icon "check-circle" }} <span x-text="plan.id ? 'Save' : 'Add'"></span></button>
+					<template x-if="plan.id">
+						<button type="button" class="outline small" @click="newPlan()">Cancel</button>
+					</template>
+				</div>
+			</form>
+		</fieldset>
+
+		<article class="card denma-stats" data-testid="billing-centers">
+			<header class="denma-stat-head">
+				<h2 class="text-6">Centers this month</h2>
+				<div class="hstack gap-2 denma-table-tools">
+					{{ template "denma-table-find" }}
+					<select x-model="tbl.status" @change="tblFind()" aria-label="Plan" data-testid="table-status">
+						<option value="">Any</option>
+						<option value="none">No plan</option>
+						<option value="ok">Under 80%</option>
+						<option value="high">80% or more</option>
+					</select>
+				</div>
+			</header>
+			<div class="table-wrapper">
+				<table>
+					<thead>
+						<tr>
+							{{ template "denma-th" dict "Key" "name" "Label" "Center" }}
+							{{ template "denma-th" dict "Key" "plan" "Label" "Plan" "First" "desc" }}
+							{{ template "denma-th" dict "Key" "sent" "Label" "Sent" "First" "desc" "Class" "align-right" }}
+							{{ template "denma-th" dict "Key" "pct" "Label" "Of the limit" "First" "desc" "Class" "align-right" }}
+							<th class="actions"><span class="denma-sr-only">{{ .L.T "denma.actions" }}</span></th>
+						</tr>
+					</thead>
+					<tbody>
+						<template x-for="c in tblPage()" :key="c.slug">
+							<tr data-testid="billing-center-row" :data-slug="c.slug">
+								<td data-label="Center"><span x-text="c.name"></span><div class="text-light text-8" x-show="c.status === 'disabled'">Disabled</div></td>
+								<td data-label="Plan">
+									<span x-text="c.planText" :class="{ 'text-light': !c.plan_id }"></span>
+									<div class="text-light text-8" x-show="c.nextText" x-text="c.nextText"></div>
+									<div class="text-light text-8" x-show="c.waivedText" x-text="c.waivedText"></div>
+									<div class="text-light text-8" x-show="c.giftText" x-text="c.giftText" data-testid="center-gifted"></div>
+								</td>
+								<td class="align-right" data-label="Sent" x-text="c.sent.toLocaleString()"></td>
+								<td class="align-right" data-label="Of the limit">
+									<span x-text="c.pctText" :class="{ 'text-danger': c.state === 'high' }"></span>
+									<template x-if="c.limit"><progress :value="c.sent" :max="c.limit"></progress></template>
+								</td>
+								<td class="actions align-right">
+									<button type="button" class="outline small" @click="editCenter(c)" :aria-label="`Change ${c.name}'s plan`" data-testid="btn-center-plan">{{ Icon "edit-2" }}</button>
+								</td>
+							</tr>
+						</template>
+						<template x-if="!rows.length">
+							<tr><td colspan="5" class="text-light">No centers yet.</td></tr>
+						</template>
+					</tbody>
+				</table>
+			</div>
+			{{ template "denma-pager" }}
+			<p class="denma-stat-note" x-text="`The month began on ${monthText()} and ends at midnight (${state.config.time_zone}) on ${resetsText()}. Their admins are told at 80% and at 100%; you're told at 100%.`"></p>
+		</article>
+
+		<fieldset class="card vstack gap-3" data-testid="billing-report">
+			<legend>Monthly report</legend>
+			<p class="text-light text-8">Each center's plan at the end of the month, the e-mails it sent, and its fee. A center without a plan is listed if it sent any.</p>
+			<div class="hstack gap-2">
+				<select x-model="reportMonth" @change="loadReport()" aria-label="Month" data-testid="report-month">
+					<template x-for="m in state.months" :key="m"><option :value="m" x-text="monthName(m)" :selected="m === reportMonth"></option></template>
+				</select>
+				<a class="button outline small" :href="csvURL()" x-show="reportMonth" data-testid="report-csv">{{ Icon "download-cloud" }} CSV</a>
+			</div>
+			<template x-if="report && report.rows.length">
+				<div class="table-wrapper">
+					<table data-testid="report-table">
+						<thead><tr><th>Center</th><th>Plan</th><th class="align-right">Sent</th><th class="align-right">Fee</th></tr></thead>
+						<tbody>
+							<template x-for="r in report.rows" :key="r.center">
+								<tr data-testid="report-row" :data-slug="r.center">
+									<td data-label="Center" x-text="r.name"></td>
+									<td data-label="Plan"><span x-text="r.plan || 'None'" :class="{ 'text-light': !r.plan }"></span><div class="text-light text-8" x-show="r.monthly_limit" x-text="`${r.monthly_limit.toLocaleString()} a month`"></div><div class="text-light text-8" x-show="r.gifted" x-text="`${r.gifted.toLocaleString()} given`"></div></td>
+									<td class="align-right" data-label="Sent" x-text="r.sent.toLocaleString()"></td>
+									<td class="align-right" data-label="Fee"><span x-text="money(r.fee_cents)"></span><div class="text-light text-8" x-show="r.waived">Waived</div></td>
+								</tr>
+							</template>
+						</tbody>
+						<tfoot><tr><td colspan="3">Total</td><td class="align-right" data-testid="report-total" x-text="money(report.total_cents)"></td></tr></tfoot>
+					</table>
+				</div>
+			</template>
+			<template x-if="report && !report.rows.length">
+				<p class="text-light">Nothing to report for this month.</p>
+			</template>
+		</fieldset>
+
+		<fieldset class="card vstack gap-3" data-testid="billing-config">
+			<legend>Settings</legend>
+			<form class="vstack gap-2" @submit.prevent="saveConfig">
+				<label data-field>
+					<span class="label">Currency</span>
+					<input type="text" x-model="config.currency" maxlength="10" required data-testid="billing-currency" />
+				</label>
+				<label data-field>
+					<span class="label">Time zone</span>
+					<select x-model="config.time_zone" data-testid="billing-tz">
+						<template x-for="z in state.zones" :key="z"><option :value="z" x-text="z" :selected="z === config.time_zone"></option></template>
+					</select>
+					<small data-hint>Months begin at midnight here, for every center.</small>
+				</label>
+				<label data-field>
+					<span class="label">Default plan</span>
+					<select x-model.number="config.default_plan_id" data-testid="billing-default-plan">
+						<option value="0" :selected="!config.default_plan_id">None: centers without a plan have no monthly limit</option>
+						<template x-for="p in state.plans" :key="p.id"><option :value="p.id" x-text="p.name" :selected="p.id === config.default_plan_id"></option></template>
+					</select>
+					<small data-hint>Every enabled center without a plan of its own is on it, new centers too. A change applies at once.</small>
+				</label>
+				<div><button type="submit" class="outline small" :aria-busy="isLoading('config')" data-testid="btn-billing-config">{{ Icon "check-circle" }} Save</button></div>
+			</form>
+		</fieldset>
+	</div>
+
+	{{/* A center's plan. */}}
+	<dialog x-ref="centerDialog">
+		<form class="dialog-card content" @submit.prevent="saveCenter" data-testid="center-plan-form">
+			<header class="dialog-head"><h4 class="dialog-title" x-text="edit.name"></h4></header>
+			<section class="dialog-body vstack gap-3">
+				<label data-field>
+					<span class="label">Plan</span>
+					<select x-model.number="edit.plan_id" data-testid="center-plan-select">
+						<option value="0" x-text="defaultText()"></option>
+						<template x-for="p in state.plans" :key="p.id"><option :value="p.id" x-text="`${p.name}: ${p.monthly_limit.toLocaleString()} a month, ${money(p.price_cents)}`" :selected="p.id === edit.plan_id"></option></template>
+					</select>
+					<small data-hint x-text="planHint()"></small>
+				</label>
+				<label class="hstack gap-2" x-show="smaller()">
+					<input type="checkbox" x-model="edit.now" data-testid="center-plan-now" />
+					<span>Now, not from next month</span>
+				</label>
+				<label data-field x-show="edit.plan_id || defaultPlan()">
+					<span class="label">Fee waived until</span>
+					<input type="date" x-model="edit.waived_until" data-testid="center-plan-waived" />
+					<small data-hint>Empty: the fee is due. The months up to this date are free on the report.</small>
+				</label>
+				<label data-field x-show="hasPlan()">
+					<span class="label">E-mails given this month</span>
+					<input type="number" x-model.number="edit.gifted" min="0" max="100000000" step="1" data-testid="center-plan-gifted" />
+					<small data-hint x-text="`On top of its plan, free, until the month ends on ${resetsText()}. 0 takes them back.`"></small>
+				</label>
+			</section>
+			<footer class="dialog-foot hstack gap-3 justify-end">
+				<button type="button" class="outline" @click="$refs.centerDialog.close()">Cancel</button>
+				<button type="submit" data-variant="primary" :aria-busy="isLoading('center')" data-testid="btn-center-plan-save">Save</button>
+			</footer>
+		</form>
+	</dialog>
+</section>
+
+<script type="module" src="{{ URI "/admin/static/js/views/denma-billing.js" }}?v={{ .AssetVersion }}" defer></script>
+
+{{ template "admin-footer" . -}}
+{{ end }}

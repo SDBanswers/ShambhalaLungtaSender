@@ -53,6 +53,18 @@ function denmaCenter() {
       this.mediaField = null;
     },
 
+    // Moves the center to a plan offered (partials/denma/plan.html), after asking.
+    async choosePlan(d) {
+      if (!(await this.denmaUnsavedFirst('changing the plan'))) {
+        return;
+      }
+      if (!(await u.confirm(d.confirm))) {
+        return;
+      }
+      await api('plan', '/denma/center/plan', 'PUT', { plan_id: Number(d.planId) });
+      u.reload({ message: d.done, variant: 'success' });
+    },
+
     async onSubmit() {
       const data = {
         ...this.form,

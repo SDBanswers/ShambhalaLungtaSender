@@ -69,6 +69,8 @@ The list shows how many have been sent it, and its speed.
 
 Your center may have sending hours, set on [[go /admin/center Config → General]]. A campaign started outside them waits and goes on when they open, and the confirmation says when.
 
+At your center's [monthly limit](/docs/your-plan), the rest of a campaign waits for the next month. The confirmation says so when the plan doesn't leave room for all of it.
+
 ::: ask-superadmins
 All centers share one sending speed and one daily limit, set by the hub. Near the limit, a campaign sends what it can, and the rest go as the day's room comes back. The confirmation says so.
 :::

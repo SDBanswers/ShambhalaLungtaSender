@@ -166,6 +166,10 @@
 			</div>
 		</fieldset>
 
+		{{- if not $d.Plan.Month.Resets.IsZero }}
+		{{ template "denma-plan-card" $d }}{{/* partials/denma/plan.html */}}
+		{{- end }}
+
 		{{/* The design for e-mails and pages (cmd/denma_design.go). */}}
 		<fieldset class="card" data-testid="center-design">
 			<legend>Design</legend>

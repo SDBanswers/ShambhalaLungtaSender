@@ -24,6 +24,9 @@
 			<a href="{{ URI "/admin/domains" }}" {{ IsNav $p "denma.domains" }} data-cy="domains">{{ template "denma-icon" "email-check-outline" }}<span>Sending domains</span></a>
 		</li>
 		<li>
+			<a href="{{ URI "/admin/billing" }}" {{ IsNav $p "denma.billing" }} data-cy="billing">{{ template "denma-icon" "receipt-text-outline" }}<span>Billing</span></a>
+		</li>
+		<li>
 			<a href="{{ URI "/admin/analytics" }}" {{ IsNav $p "denma.analytics" }} data-cy="analytics">{{ template "denma-icon" "chart-bar" }}<span>{{ .L.T "globals.terms.analytics" }}</span></a>
 		</li>
 		<li>

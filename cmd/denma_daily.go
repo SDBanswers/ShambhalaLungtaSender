@@ -60,6 +60,7 @@ func denmaCenterCap(mgr *manager.Manager, ko *koanf.Koanf) {
 		mgr.DenmaSetCenterWait(ko.String("denma.center"), func(stopped func() bool) (bool, func()) { return c.Wait("", stopped) })
 	}
 	denmaCenterWindow(mgr, ko) // and its sending hours (cmd/denma_sendwindow.go)
+	denmaMonthWait(mgr, ko)    // and its monthly limit (cmd/denma_billing.go)
 }
 
 // denmaCenterClaimHeader marks an e-mail as claimed against the center's cap, with the claim's ID.
@@ -74,6 +75,9 @@ type denmaCountedMessenger struct {
 
 // releaseClaims gives back what a refused message had claimed.
 func (m denmaCountedMessenger) releaseClaims(msg models.Message) {
+	if month, ok := denmaMonthOf(msg); ok { // cmd/denma_billing.go
+		denmaMonthly.Get(m.slug).Release(month, 1)
+	}
 	if claim, ok := denmaClaimOf(msg, denmaCenterClaimHeader); ok {
 		m.count.Release(claim, 1)
 	}
@@ -100,7 +104,12 @@ func (m denmaCountedMessenger) Push(msg models.Message) error {
 	} else {
 		m.count.Add()
 	}
-	return m.Messenger.Push(msg)
+	month, monthly := denmaMonthOf(msg)
+	err := m.Messenger.Push(msg)
+	if monthly && err != nil && !manager.DenmaUncertain(err) {
+		denmaMonthly.Get(m.slug).Release(month, 1) // not sent: the month's count back
+	}
+	return err
 }
 
 // denmaCountSending counts a center's messengers' sends against its cap.

@@ -175,7 +175,12 @@ func (m *Manager) DenmaSetCenterWait(center string, wait DenmaCountWait) {
 	m.denmaCenter, m.denmaCenterWait = center, wait
 }
 
-// denmaWaits runs a message's waits in order: sending hours, center cap, hub limit, send rate.
+// DenmaSetMonthWait sets the wait for the center's monthly limit (cmd/denma_billing.go), before Run.
+func (m *Manager) DenmaSetMonthWait(wait DenmaCountWait) {
+	m.denmaMonthWait = wait
+}
+
+// denmaWaits runs a message's waits in order: sending hours, monthly limit, center cap, hub limit, send rate.
 func (m *Manager) denmaWaits(stopped, gone func() bool, kept *[]func()) bool {
 	for {
 		if m.denmaWindowWait != nil && !m.denmaWindowWait(stopped) {
@@ -187,9 +192,17 @@ func (m *Manager) denmaWaits(stopped, gone func() bool, kept *[]func()) bool {
 				f()
 			}
 		}
+		if m.denmaMonthWait != nil {
+			ok, f := m.denmaMonthWait(stopped)
+			if !ok {
+				return false
+			}
+			back = append(back, f)
+		}
 		if m.denmaCenterWait != nil {
 			ok, f := m.denmaCenterWait(stopped)
 			if !ok {
+				giveBack()
 				return false
 			}
 			back = append(back, f)

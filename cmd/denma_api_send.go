@@ -241,6 +241,7 @@ func (a *App) DenmaAPIStatus(c echo.Context) error {
 		"can":           k.Can,
 		"expires_at":    k.ExpiresAt,
 		"sending":       a.denmaCapStatus(),
+		"month":         a.denmaMonthStatus(), // cmd/denma_billing.go
 		"paused":        st.PausedAt != nil,
 		"paused_reason": st.PausedReason,
 	}

@@ -532,6 +532,9 @@ func denmaInitRegistry(db *sqlx.DB) error {
 	if err := denmaInitDailySends(db); err != nil { // cmd/denma_daily.go
 		return err
 	}
+	if err := denmaInitBilling(db); err != nil { // cmd/denma_billing.go
+		return err
+	}
 	if err := denmaInitDomains(db); err != nil { // cmd/denma_domains.go
 		return err
 	}
@@ -601,6 +604,7 @@ func (d *denmaCenters) load(c *denmaCenter) (err error) {
 	if c.Schema == d.baseSchema {
 		return fmt.Errorf("the center's schema (%s) is the hub's", c.Schema)
 	}
+	denmaLoadMonthLimit(c.Slug) // its monthly limit before it sends (cmd/denma_billing.go)
 	t := time.Now()
 	cdb, ck, err := d.setup(c)
 	if err != nil {
@@ -1202,6 +1206,9 @@ func (d *denmaCenters) enable(slug string) error {
 	}
 	if _, err := d.base.db.Exec(`UPDATE denma.centers SET status = 'enabled' WHERE slug = $1`, slug); err != nil {
 		return err
+	}
+	if err := denmaBillingSync(d.base.db); err != nil { // cmd/denma_billing.go
+		lo.Printf("denma: error applying the plans: %v", err)
 	}
 	d.set(&c)
 	if c.holdScan {

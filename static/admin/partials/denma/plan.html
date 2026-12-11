@@ -1,0 +1,68 @@
+{{/* denma: a center's plan and this month's e-mails (cmd/denma_billing.go), on its dashboard and Config page; given a denmaCenterPlan. */}}
+{{ define "denma-plan-usage" }}
+{{- $m := .Month }}
+<div class="vstack gap-1 denma-plan-usage" data-testid="plan-usage">
+	<span>This month: <strong data-testid="plan-sent">{{ FormatNumber $m.Sent }}</strong>{{ if and .Plan $m.Limit }} of {{ FormatNumber $m.Limit }}{{ end }} campaign and automation e-mails{{ if and .Plan $m.Limit }} ({{ .Pct }}%){{ end }}.</span>
+	{{- if and .Plan (eq $m.Limit 0) }}
+	<small class="text-danger" data-testid="plan-zero">The plan has no campaign or automation e-mails: they wait until the center moves to a plan that has some. Receipts, password resets and confirmations still go.</small>
+	{{- else if .Plan }}
+	{{- if .Gifted }}
+	<small class="text-light" data-testid="plan-gifted">Includes {{ FormatNumber .Gifted }} e-mails given by the hub's superadmins for this month.</small>
+	{{- end }}
+	<progress value="{{ $m.Sent }}" max="{{ $m.Limit }}"{{ if ge .Pct 80 }} data-variant="danger"{{ end }}></progress>
+	{{- if eq $m.Left 0 }}
+	<small class="text-danger" data-testid="plan-full">All sent: campaigns and automations wait until {{ $m.Resets.Format "January 2" }}. Receipts, password resets and confirmations still go.</small>
+	{{- else }}
+	<small class="text-light">At {{ FormatNumber $m.Limit }}, campaigns and automations wait until the month ends. It starts again on {{ $m.Resets.Format "January 2" }}.</small>
+	{{- end }}
+	{{- end }}
+</div>
+{{ end }}
+
+{{/* The Config page's Plan card. */}}
+{{ define "denma-plan-card" }}
+{{- $p := .Plan }}
+<fieldset class="card vstack gap-3" data-testid="center-plan">
+	<legend>Plan</legend>
+	{{- if $p.Plan }}
+	<p data-testid="plan-name"><strong>{{ $p.Plan.Name }}</strong>: {{ if $p.Plan.MonthlyLimit }}up to {{ FormatNumber $p.Plan.MonthlyLimit }} e-mails a month{{ else }}no campaign or automation e-mails{{ end }}, {{ DenmaMoney $p.Plan.PriceCents $p.Currency }} a month.{{ if $p.WaivedUntil.Valid }} No fee until {{ $p.WaivedUntil.Time.Format "January 2, 2006" }}.{{ end }}</p>
+	{{- if $p.NextPlan }}
+	<p data-testid="plan-next">From {{ $p.NextFrom.Time.Format "January 2" }}: <strong>{{ $p.NextPlan.Name }}</strong>, up to {{ FormatNumber $p.NextPlan.MonthlyLimit }} e-mails a month.</p>
+	{{- end }}
+	{{- else }}
+	<p data-testid="plan-none">No plan yet: the center has no monthly limit.</p>
+	{{- end }}
+	{{ template "denma-plan-usage" $p }}
+	<small class="text-light">Campaigns and automations count, the sending API's campaigns too. Receipts, password resets, confirmations and tests don't.</small>
+	{{- if $p.Offered }}
+	<div class="table-wrapper">
+		<table data-testid="plans-offered">
+			<thead><tr><th>Plan</th><th>E-mails a month</th><th>A month</th><th class="actions"><span class="denma-sr-only">Choose</span></th></tr></thead>
+			<tbody>
+				{{- range $p.Offered }}
+				{{- $cur := and $p.Plan (eq .ID $p.Plan.ID) }}
+				{{- $smaller := and $p.Plan (or (lt .MonthlyLimit $p.Plan.MonthlyLimit) (and (eq .MonthlyLimit $p.Plan.MonthlyLimit) (lt .PriceCents $p.Plan.PriceCents))) }}
+				{{- $offer := printf "%s: up to %s e-mails a month, %s a month" .Name (FormatNumber .MonthlyLimit) (DenmaMoney .PriceCents $p.Currency) }}
+				<tr{{ if $cur }} aria-current="true"{{ end }} data-testid="plan-offered-row" data-plan="{{ .Name }}">
+					<td data-label="Plan">{{ .Name }}{{ if $cur }} <small class="text-light">(yours)</small>{{ end }}</td>
+					<td data-label="E-mails a month">{{ FormatNumber .MonthlyLimit }}</td>
+					<td data-label="A month">{{ DenmaMoney .PriceCents $p.Currency }}</td>
+					<td class="actions align-right">
+						{{- if and $cur $p.NextPlan }}
+						<button type="button" class="outline small" @click="choosePlan($el.dataset)" data-plan-id="{{ .ID }}" data-testid="btn-plan-stay"
+							data-confirm="Stay on {{ $offer }}? The move to {{ $p.NextPlan.Name }} is called off." data-done="Staying on {{ .Name }}.">Stay on it</button>
+						{{- else if not $cur }}
+						<button type="button" class="outline small" @click="choosePlan($el.dataset)" data-plan-id="{{ .ID }}" data-testid="btn-plan-choose"
+							data-confirm="Move to {{ $offer }}? {{ if $smaller }}It applies from {{ $p.Month.Resets.Format "January 2" }}: this month stays as it is.{{ else }}It applies at once, and is billed from this month.{{ end }}"
+							data-done="{{ if $smaller }}{{ .Name }} applies from {{ $p.Month.Resets.Format "January 2" }}.{{ else }}Moved to {{ .Name }}.{{ end }}">Choose</button>
+						{{- end }}
+					</td>
+				</tr>
+				{{- end }}
+			</tbody>
+		</table>
+	</div>
+	{{- end }}
+	<small class="text-light">A larger plan applies at once and is billed from this month; a smaller one applies from the next month. For e-mails beyond any plan, ask the hub's superadmins in <a href="{{ URI "/admin/support" }}">Support</a>.{{ if .Super }} Superadmins can also change it on the hub's Billing page.{{ end }}</small>
+</fieldset>
+{{ end }}

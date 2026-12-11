@@ -129,6 +129,7 @@ type Manager struct {
 	tplFuncs template.FuncMap
 
 	denmaCenterWait DenmaCountWait                 // denma: the center's daily cap (denma.go)
+	denmaMonthWait  DenmaCountWait                 // denma: the center's monthly limit (denma.go)
 	denmaCenter     string                         // denma: the center's slug, for its turn at the hub's limit (denma.go)
 	denmaWindowWait func(stopped func() bool) bool // denma: the center's sending hours (denma.go)
 	denmaReplyTo    string                         // denma: the center's default reply-to (denma_reply_to.go)

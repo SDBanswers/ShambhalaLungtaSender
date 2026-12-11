@@ -112,6 +112,24 @@ export function denmaStartConfirm() {
       return s.check ? 'The From address' : '…';
     },
 
+    // What the center's monthly limit holds back until next month, if anything.
+    denmaStartOverMonth() {
+      const c = this.startConfirm?.check;
+      const m = c?.month;
+      if (!m || m.left < 0 || c.recipients <= m.left) {
+        return '';
+      }
+      const day = new Date(`${m.resets_at.slice(0, 10)}T12:00:00Z`).toLocaleDateString(undefined, { month: 'long', day: 'numeric', timeZone: 'UTC' });
+      const month = new Date(`${m.month.slice(0, 10)}T12:00:00Z`).toLocaleDateString(undefined, { month: 'long', timeZone: 'UTC' });
+      if (m.monthly_limit === 0) {
+        return 'The center\'s plan has no campaign e-mails: this waits until it moves to a plan that has some.';
+      }
+      if (m.left === 0) {
+        return `The center has sent all ${m.monthly_limit.toLocaleString()} e-mails of its plan in ${month}: this waits until ${day}.`;
+      }
+      return `The center's plan leaves room for ${m.left.toLocaleString()} more e-mails in ${month}; the rest wait until ${day}.`;
+    },
+
     // Whether the center's daily cap holds some of it back.
     denmaStartOverCap() {
       const c = this.startConfirm?.check;

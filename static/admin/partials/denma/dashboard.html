@@ -3,6 +3,12 @@
 {{- $d := .Data -}}
 {{- $perf := and ($d.Can "campaigns:get" "campaigns:get_all") ($d.Can "campaigns:get_analytics") ($d.Can "subscribers:get" "subscribers:get_all") -}}
 {{- $bounces := and ($d.Can "bounces:get") $d.DenmaAllLists -}}
+{{- if $d.DenmaPlan.Plan }}{{/* the month's e-mails against the plan, partials/denma/plan.html */}}
+<article class="card denma-dash-plan" data-testid="dashboard-plan">
+	<h2 class="text-6">This month's e-mails</h2>
+	{{ template "denma-plan-usage" $d.DenmaPlan }}
+</article>
+{{- end }}
 {{- if or $perf $bounces }}
 <div class="vstack gap-6 denma-dash" x-data="denmaDashboard({ performance: {{ $perf }}, bounces: {{ $bounces }} })">
 	{{- if $perf }}

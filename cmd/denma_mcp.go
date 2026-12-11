@@ -112,7 +112,7 @@ type denmaMCPKey struct {
 var denmaMCPBlocked = []string{
 	"/api/denma/center/api-keys", "/api/denma/center/api", "/api/denma/center/signup-hooks", "/api/denma/center/mcp-keys",
 	"/api/settings", "/api/admin", "/api/logs", "/api/about", "/api/events", "/api/profile", "/api/logout", "/api/login",
-	"/api/denma/audit", "/api/subscribers/{}/optin",
+	"/api/denma/audit", "/api/subscribers/{}/optin", "/api/denma/center/plan",
 	"/api/users", "/api/roles", "/api/maintenance", "/api/tx", "/api/denma/support",
 }
 

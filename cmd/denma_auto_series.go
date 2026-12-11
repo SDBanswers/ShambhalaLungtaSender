@@ -185,7 +185,7 @@ func (a *App) autoStop(autoID, subID, run, step int, status, did, errText string
 
 // autoSend sends e-mail `step` of auto to subs once a worker has taken each, returning how many.
 func (a *App) autoSend(auto denmaAutomation, step int, tpl denmaAutoTemplate, subs []models.Subscriber, runs map[int]int,
-	did func(int) string, claim, centerClaim int64) int {
+	did func(int) string, claim, centerClaim int64, month time.Time) int {
 	pushed := 0
 	for i, s := range subs {
 		run, sdid := runs[s.ID], did(s.ID)
@@ -196,6 +196,7 @@ func (a *App) autoSend(auto denmaAutomation, step int, tpl denmaAutoTemplate, su
 		}
 		denmaMarkClaim(&msg, denmaClaimHeader, claim)             // counted against its claim when it goes (cmd/denma_sending.go)
 		denmaMarkClaim(&msg, denmaCenterClaimHeader, centerClaim) // cmd/denma_daily.go
+		denmaMarkMonth(&msg, month)                               // cmd/denma_billing.go
 		taken := a.manager.DenmaPushTaken(msg, denmaAutoTakeWait, func() error {
 			res, err := a.db.Exec(`UPDATE denma_automation_sends SET status = 'sending', sent_at = NOW()
 				WHERE automation_id = $1 AND subscriber_id = $2 AND runs = $3 AND step = $4 AND status = 'queued'`, auto.ID, s.ID, run, step)
@@ -300,7 +301,7 @@ func (a *App) autoOutcome(autoID, subID, run, step int, did string, err error) {
 }
 
 // runAutoDue sends auto's due e-mails (follow-ups and retries), up to limit, returning how many.
-func (a *App) runAutoDue(auto denmaAutomation, limit int, claim, centerClaim int64) int {
+func (a *App) runAutoDue(auto denmaAutomation, limit int, claim, centerClaim int64, month time.Time) int {
 	if !auto.SendEmail || limit <= 0 {
 		return 0
 	}
@@ -406,7 +407,7 @@ func (a *App) runAutoDue(auto denmaAutomation, limit int, claim, centerClaim int
 		}
 		stepAuto := auto
 		stepAuto.Subject = subject
-		pushed += a.autoSend(stepAuto, n, tpl, subs, runs, did, claim, centerClaim)
+		pushed += a.autoSend(stepAuto, n, tpl, subs, runs, did, claim, centerClaim, month)
 	}
 	if len(due) > 0 {
 		a.log.Printf("denma: automation %q sent %d due e-mails of %d", auto.Name, pushed, len(due))

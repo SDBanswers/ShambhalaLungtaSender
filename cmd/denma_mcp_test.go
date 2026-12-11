@@ -98,6 +98,10 @@ func TestDenmaMCPAllowed(t *testing.T) {
 			}
 		}
 	}
+	// Nor the center's plan.
+	if denmaMCPAllowed("/api/denma/center/plan", "PUT", true) == "" {
+		t.Error("PUT /api/denma/center/plan is allowed")
+	}
 	// The center's details can be read, not changed.
 	for _, p := range []string{"/api/denma/center", "/api/denma/center/"} {
 		if denmaMCPAllowed(p, "GET", true) != "" {

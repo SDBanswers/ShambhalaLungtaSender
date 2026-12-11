@@ -63,6 +63,7 @@ func denmaAwaitShutdown(app *App) {
 		wg.Wait()
 		denmaDaily.Save()       // cmd/denma_daily.go
 		denmaCenterSends.Save() // and each center's
+		denmaMonthly.Save()     // and the monthly counts (cmd/denma_billing.go)
 		lo.Printf("denma: campaigns saved; exiting")
 		os.Exit(0)
 	}()

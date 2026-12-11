@@ -153,7 +153,7 @@
         "tags": ["Campaigns"],
         "operationId": "createCampaign",
         "summary": "Make (and start) a campaign",
-        "description": "A campaign to the `recipients` given (up to 10,000 a request), from a campaign or visual template, from the key's sender. The recipients go on a list of the campaign's own, not the center's lists, which is deleted a week after the campaign is done. Each recipient's `attribs` are used in the campaign's e-mails as `{{ .Subscriber.Attribs.<name> }}` (over the subscriber's own). A new address is added to the center with its name and `attribs`, written once, and with no consent to the center's own mail; a subscriber the center has keeps their record, and their name unless it's a stand-in (their address), which the name given replaces when the campaign starts. Attributes the center keeps itself (`consent_at`, `consent_source`, `consent_confirmed_at`, `consents`, `resubscribed_at`, `imported_at`, `consent_import`, `tags`, and any starting `auto_blocklist_` or `denma_`) are refused. The campaign's `data` is `{{ .Campaign.Attribs.data.<name> }}`. With a campaign template, `body` (HTML) fills its `{{ template \"content\" . }}`. The e-mail has to have the center's footer: an unsubscribe link (`{{ UnsubscribeURL }}`), a view-in-browser link (`{{ MessageURL }}`), and the center's postal address, website and contact e-mail, which every campaign must show (Canada's anti-spam law, CASL, requires the address, a way to get in touch and the unsubscribe link). `{{ CenterFooter }}` gives both links (the center's templates have them all). One that doesn't, or whose images from the center's Media have since been deleted, doesn't start, and its `error` says why.\n\nIts links (subject, `body`, `data`, `attribs`) can go only to the key's link domains and the center's own.\n\nIt starts once its addresses are checked, within seconds (`\"status\": \"starting\"`), or at `send_at`, and appears on the center's Campaigns page tagged `api`. If the center has set sending hours (Config → General), its e-mails go only within them: started outside them, it waits, and goes on when they open. Its recipients count against the key's daily limit when it starts, or at its `send_at`: 429 if they don't fit with what the key has sent or scheduled within 24 hours of then. Those who unsubscribed, complained or bounced are skipped, and listed in `skipped` (\"not sent\") once it's started: with `\"start\": false`, in the answer of `POST /campaigns/{id}/start`. How it goes (started, paused, resumed, finished, cancelled) is sent to the key's notifications address, if it has one.\n\nFor more than 10,000 recipients, make it with `\"start\": false`, add the rest with `POST /campaigns/{id}/recipients`, then `POST /campaigns/{id}/start`. One not started within 7 days is cancelled.",
+        "description": "A campaign to the `recipients` given (up to 10,000 a request), from a campaign or visual template, from the key's sender. The recipients go on a list of the campaign's own, not the center's lists, which is deleted a week after the campaign is done. Each recipient's `attribs` are used in the campaign's e-mails as `{{ .Subscriber.Attribs.<name> }}` (over the subscriber's own). A new address is added to the center with its name and `attribs`, written once, and with no consent to the center's own mail; a subscriber the center has keeps their record, and their name unless it's a stand-in (their address), which the name given replaces when the campaign starts. Attributes the center keeps itself (`consent_at`, `consent_source`, `consent_confirmed_at`, `consents`, `resubscribed_at`, `imported_at`, `consent_import`, `tags`, and any starting `auto_blocklist_` or `denma_`) are refused. The campaign's `data` is `{{ .Campaign.Attribs.data.<name> }}`. With a campaign template, `body` (HTML) fills its `{{ template \"content\" . }}`. The e-mail has to have the center's footer: an unsubscribe link (`{{ UnsubscribeURL }}`), a view-in-browser link (`{{ MessageURL }}`), and the center's postal address, website and contact e-mail, which every campaign must show (Canada's anti-spam law, CASL, requires the address, a way to get in touch and the unsubscribe link). `{{ CenterFooter }}` gives both links (the center's templates have them all). One that doesn't, or whose images from the center's Media have since been deleted, doesn't start, and its `error` says why.\n\nIts links (subject, `body`, `data`, `attribs`) can go only to the key's link domains and the center's own.\n\nIt starts once its addresses are checked, within seconds (`\"status\": \"starting\"`), or at `send_at`, and appears on the center's Campaigns page tagged `api`. If the center has set sending hours (Config → General), its e-mails go only within them: started outside them, it waits, and goes on when they open. At the center's monthly limit (its plan's), the rest wait for the next month (`GET /` gives what's left). Its recipients count against the key's daily limit when it starts, or at its `send_at`: 429 if they don't fit with what the key has sent or scheduled within 24 hours of then. Those who unsubscribed, complained or bounced are skipped, and listed in `skipped` (\"not sent\") once it's started: with `\"start\": false`, in the answer of `POST /campaigns/{id}/start`. How it goes (started, paused, resumed, finished, cancelled) is sent to the key's notifications address, if it has one.\n\nFor more than 10,000 recipients, make it with `\"start\": false`, add the rest with `POST /campaigns/{id}/recipients`, then `POST /campaigns/{id}/start`. One not started within 7 days is cancelled.",
         "x-denma-can": "campaigns",
         "parameters": [
           { "$ref": "#/components/parameters/IdempotencyKey" }
@@ -506,7 +506,7 @@
         "properties": {
           "data": {
             "type": "object",
-            "required": ["center", "key", "can", "sending", "paused", "paused_reason"],
+            "required": ["center", "key", "can", "sending", "month", "paused", "paused_reason"],
             "properties": {
               "center": { "type": "string", "description": "The center's name." },
               "key": { "type": "string", "description": "The key's name." },
@@ -534,6 +534,18 @@
                   "daily_cap": { "type": "integer", "description": "The center's daily cap; 0 for none." },
                   "sent_24h": { "type": "integer", "description": "E-mails the center sent in the last 24 hours." },
                   "left": { "type": "integer", "description": "How many more it can send now; -1 without a cap." }
+                }
+              },
+              "month": {
+                "type": "object",
+                "description": "The center's campaign and automation e-mails this calendar month, against its plan's monthly limit. Campaigns wait for the next month at the limit; transactional e-mails don't count.",
+                "required": ["month", "sent", "monthly_limit", "left", "resets_at"],
+                "properties": {
+                  "month": { "type": "string", "format": "date-time", "description": "When the month began." },
+                  "sent": { "type": "integer", "description": "Campaign and automation e-mails the center sent this month." },
+                  "monthly_limit": { "type": "integer", "description": "Its plan's monthly limit, with any e-mails given this month. 0 with left -1: no limit; 0 with left 0: a plan of no e-mails." },
+                  "left": { "type": "integer", "description": "How many more it can send this month; -1 without a limit." },
+                  "resets_at": { "type": "string", "format": "date-time", "description": "When the next month begins." }
                 }
               },
               "paused": { "type": "boolean", "description": "Whether the center's sending through the API is paused." },
@@ -640,7 +652,7 @@
           "status": {
             "type": "string",
             "enum": ["draft", "starting", "scheduled", "running", "paused", "cancelled", "finished"],
-            "description": "`draft`: made with `\"start\": false`, or it failed to start (`error` says why; starting it again tries again); `starting`: its addresses being checked; then `scheduled` or `running`, and `finished` or `cancelled`. `running` while it waits for the center's sending hours too. `paused` when the center's sending is paused."
+            "description": "`draft`: made with `\"start\": false`, or it failed to start (`error` says why; starting it again tries again); `starting`: its addresses being checked; then `scheduled` or `running`, and `finished` or `cancelled`. `running` while it waits for the center's sending hours, or for the next month at its plan's monthly limit, too. `paused` when the center's sending is paused."
           },
           "error": { "type": "string", "description": "Why it didn't start, if it didn't." },
           "recipients": { "type": "integer", "description": "How many addresses it has, while it's a draft; once started, how many can be sent it (the others are in `skipped`)." },

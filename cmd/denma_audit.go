@@ -716,6 +716,18 @@ func denmaAuditAction(method, route, target, targetName string, body []byte, sta
 		return "Asked to update the server to " + str("commit")
 	case "PUT /api/denma/centers/:slug/status":
 		return fmt.Sprintf("Set center %s to %s", target, str("status"))
+	case "PUT /api/denma/billing/config": // cmd/denma_billing.go
+		return fmt.Sprintf("Set billing's currency (%s) and time zone (%s)", str("currency"), str("time_zone"))
+	case "POST /api/denma/billing/plans":
+		return fmt.Sprintf("Added the plan %q", str("name"))
+	case "PUT /api/denma/billing/plans/:id":
+		return fmt.Sprintf("Changed plan %s (%q)", target, str("name"))
+	case "DELETE /api/denma/billing/plans/:id":
+		return "Deleted plan " + target
+	case "PUT /api/denma/billing/centers/:slug":
+		return fmt.Sprintf("Changed center %s's plan", target)
+	case "PUT /api/denma/billing/centers/:slug/gift":
+		return fmt.Sprintf("Gave center %s %v e-mails this month", target, b["gifted"])
 	case "POST /api/denma/domains":
 		return "Added the sending domain " + str("domain")
 	case "POST /api/denma/domains/:domain/check":
@@ -732,6 +744,8 @@ func denmaAuditAction(method, route, target, targetName string, body []byte, sta
 		return "Removed the sending domain " + target
 	case "PUT /api/denma/center":
 		return "Changed the center's details"
+	case "PUT /api/denma/center/plan": // cmd/denma_billing.go
+		return fmt.Sprintf("Chose plan %v", b["plan_id"])
 	case "POST /api/denma/center/signup-hooks":
 		return fmt.Sprintf("Added the sign-up webhook %q", str("name"))
 	case "PUT /api/denma/center/signup-hooks/:id":

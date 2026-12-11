@@ -72,6 +72,7 @@ type dashboardView struct {
 	Campaigns        models.Campaigns
 	System           systemStats
 	CacheSlowQueries bool
+	DenmaPlan        denmaCenterPlan // denma: this month's e-mails against the plan (cmd/denma_billing.go)
 }
 
 // ViewDashboard renders the admin dashboard (home) page.
@@ -106,6 +107,7 @@ func (a *App) ViewDashboard(c echo.Context) error {
 		System:           getSystemStats(),
 		CacheSlowQueries: a.ko.Bool("app.cache_slow_queries"), // denma: the app's own config
 	}
+	data.DenmaPlan, _ = a.denmaCenterPlan() // denma: cmd/denma_billing.go
 
 	return c.Render(http.StatusOK, "admin-dashboard", data)
 }

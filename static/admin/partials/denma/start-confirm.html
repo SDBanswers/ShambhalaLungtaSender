@@ -41,6 +41,9 @@
 				<template x-if="startConfirm.check && startConfirm.check.recipients === 0">
 					<p class="denma-start-note" data-variant="danger" data-testid="start-none">No recipients selected.</p>
 				</template>
+				<template x-if="denmaStartOverMonth()">{{/* cmd/denma_billing.go */}}
+					<p class="denma-start-note" data-testid="start-over-month" x-text="denmaStartOverMonth()"></p>
+				</template>
 				<template x-if="denmaStartOverCap()">
 					<p class="denma-start-note" data-testid="start-over-cap" x-text="'The center\'s daily cap leaves room for ' + startConfirm.check.sending.left.toLocaleString() + ' more e-mails now; the rest go out as the 24 hours roll on.'"></p>
 				</template>

@@ -42,6 +42,7 @@ Limits keep e-mail wanted and your center's reputation good. Most of them can't 
 
 | What | Limit | More |
 |---|---|---|
+| Campaign and automation e-mails in a calendar month | your plan's monthly limit (none without a plan) | [Your plan and monthly limit](/docs/your-plan) |
 | Other names for one tag | [[limit tag_other_names]] | [Other names for a tag](/docs/other-names-for-tags) |
 | A campaign's attachments together | [[limit attach_default_mb]] MB to start with, up to [[limit attach_max_mb]] MB | [Images and files](/docs/images-and-files) |
 | Any upload or request | [[limit request_max_mb]] MB | [Images and files](/docs/images-and-files) |

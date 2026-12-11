@@ -555,6 +555,7 @@ func (a *App) autoContentOK(auto denmaAutomation) error {
 func (a *App) runAutomation(auto denmaAutomation) {
 	limit := denmaAutoBatch
 	var claim, centerClaim int64 // its e-mails' claims against the daily limit and the center's cap
+	var month time.Time          // and the month its e-mails count in (cmd/denma_billing.go)
 	pushed := 0
 	if auto.SendEmail {
 		if a.emailMsgr == nil {
@@ -582,6 +583,13 @@ func (a *App) runAutomation(auto denmaAutomation) {
 			}
 			return
 		}
+		// The center's monthly limit (cmd/denma_billing.go): held first, what's sent counted.
+		mgot, m, settle := a.denmaMonthClaim(limit)
+		if mgot == 0 {
+			return
+		}
+		limit, month = mgot, m
+		defer func() { settle(pushed) }()
 		// The hub's daily limit (cmd/denma_daily.go): claimed before sending, the unsent given back.
 		got, id := denmaDaily.Claim(limit)
 		a.denmaAutoWant(auto, limit, got) // and what's due that it couldn't get
@@ -600,8 +608,8 @@ func (a *App) runAutomation(auto denmaAutomation) {
 			defer func() { cc.Release(centerClaim, cgot-pushed) }()
 		}
 	}
-	pushed += a.runAutoFirst(auto, limit, claim, centerClaim)
-	pushed += a.runAutoDue(auto, limit-pushed, claim, centerClaim) // cmd/denma_auto_series.go
+	pushed += a.runAutoFirst(auto, limit, claim, centerClaim, month)
+	pushed += a.runAutoDue(auto, limit-pushed, claim, centerClaim, month) // cmd/denma_auto_series.go
 }
 
 // denmaAutoWant tells the daily limit how many of auto's due e-mails its claim can't cover.
@@ -622,7 +630,7 @@ func (a *App) denmaAutoWant(auto denmaAutomation, limit, got int) {
 }
 
 // runAutoFirst runs an automation for those whose wait is over: conditions, actions, first e-mail.
-func (a *App) runAutoFirst(auto denmaAutomation, limit int, claim, centerClaim int64) int {
+func (a *App) runAutoFirst(auto denmaAutomation, limit int, claim, centerClaim int64, month time.Time) int {
 	// Mark who's due as done first; a run being sent is left to finish.
 	var due []struct {
 		ID  int `db:"subscriber_id"`
@@ -743,7 +751,7 @@ func (a *App) runAutoFirst(auto denmaAutomation, limit int, claim, centerClaim i
 		a.autoFailed(auto.ID, sendIDs, err)
 		return 0
 	}
-	pushed := a.autoSend(auto, 1, tpl, send, runs, didFor, claim, centerClaim) // cmd/denma_auto_series.go
+	pushed := a.autoSend(auto, 1, tpl, send, runs, didFor, claim, centerClaim, month) // cmd/denma_auto_series.go
 	a.log.Printf("denma: automation %q ran for %d subscribers and handed over %d e-mails", auto.Name, len(ids), pushed)
 	return pushed
 }
